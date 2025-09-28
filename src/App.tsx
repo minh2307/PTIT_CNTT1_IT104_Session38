@@ -1,48 +1,60 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from "react";
 
-import type { Book } from './components/types';
-import BookForm from './components/BookForm';
-import BookList from './components/BookList';
-import BookSearchSortFilter from './components/BookSearchSortFilter';
-import { Button } from '@mui/material';
+import type { Book } from "./components/types";
+import BookForm from "./components/BookForm";
+import BookList from "./components/BookList";
+import BookSearchSortFilter from "./components/BookSearchSortFilter";
+import { Button, CircularProgress } from "@mui/material";
+import { useAppDispatch, useAppSelector } from "./redux/hooks/book.hook";
+import { addBook, deleteBook, getAllBook, updatebook } from "./apis/book.api";
+import type { BookType } from "./types/book.type";
 
-const initialBooks: Book[] = [
-  {
-    id: '1',
-    title: 'The Great Gatsby',
-    author: 'F. Scott Fitzgerald',
-    year: 1925,
-    category: 'Novel',
-  },
-  {
-    id: '2',
-    title: 'A Brief History of Time',
-    author: 'Stephen Hawking',
-    year: 1988,
-    category: 'Science',
-  },
-  {
-    id: '3',
-    title: 'Sapiens',
-    author: 'Yuval Noah Harari',
-    year: 2011,
-    category: 'History',
-  },
-];
+// const initialBooks: Book[] = [
+//   {
+//     id: "1",
+//     title: "The Great Gatsby",
+//     author: "F. Scott Fitzgerald",
+//     year: 1925,
+//     category: "Novel",
+//   },
+//   {
+//     id: "2",
+//     title: "A Brief History of Time",
+//     author: "Stephen Hawking",
+//     year: 1988,
+//     category: "Science",
+//   },
+//   {
+//     id: "3",
+//     title: "Sapiens",
+//     author: "Yuval Noah Harari",
+//     year: 2011,
+//     category: "History",
+//   },
+// ];
 
 const App: React.FC = () => {
-  const [books, setBooks] = useState<Book[]>(initialBooks);
+  const { books, loading } = useAppSelector((store) => store.book);
+  const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    dispatch(getAllBook());
+  }, [dispatch]);
+
+  console.log("books:", books);
+
+  // const [books, setBooks] = useState<Book[]>(initialBooks);
   const [openForm, setOpenForm] = useState(false);
   const [editing, setEditing] = useState<Partial<Book> | undefined>();
 
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
-  const [sortBy, setSortBy] = useState<'title' | 'year'>('title');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [sortBy, setSortBy] = useState<"title" | "year">("title");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const categories = useMemo(
     () => Array.from(new Set(books.map((b) => b.category))).sort(),
-    [books],
+    [books]
   );
 
   const handleSubmit = (data: {
@@ -53,37 +65,49 @@ const App: React.FC = () => {
     category: string;
   }) => {
     if (data.id) {
-      setBooks((prev) =>
-        prev.map((b) => (b.id === data.id ? ({ ...b, ...data } as Book) : b)),
-      );
+      // setBooks((prev) =>
+      //   prev.map((b) => (b.id === data.id ? ({ ...b, ...data } as Book) : b))
+      // );
+      dispatch(updatebook(data as BookType));
     } else {
       const id = Date.now().toString();
-      setBooks((prev) => [{ id, ...data }, ...prev]);
+      // setBooks((prev) => [{ id, ...data }, ...prev]);
+      dispatch(addBook({ id, ...data }));
     }
     setOpenForm(false);
   };
 
   const filteredSorted = useMemo(() => {
     let out = books.slice();
+    console.log(out);
+
     if (search.trim()) {
       const q = search.toLowerCase();
       out = out.filter(
-        (b) => b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q),
+        (b) =>
+          b.title.toLowerCase().includes(q) ||
+          b.author.toLowerCase().includes(q)
       );
     }
-    if (category !== 'all') out = out.filter((b) => b.category === category);
+    if (category !== "all") out = out.filter((b) => b.category === category);
 
     out.sort((a, b) => {
-      if (sortBy === 'title') {
+      if (sortBy === "title") {
         const r = a.title.localeCompare(b.title);
-        return sortDir === 'asc' ? r : -r;
+        return sortDir === "asc" ? r : -r;
       } else {
         const r = a.year - b.year;
-        return sortDir === 'asc' ? r : -r;
+        return sortDir === "asc" ? r : -r;
       }
     });
     return out;
   }, [books, search, category, sortBy, sortDir]);
+
+  const handleDelete = (id: string) => {
+    if (!confirm("Bạn có chắc chắn muốn xoá sách này không")) return;
+
+    dispatch(deleteBook(id));
+  };
 
   return (
     <div className="max-w-4xl mx-auto p-6 bg-gray-50 min-h-screen">
@@ -113,23 +137,30 @@ const App: React.FC = () => {
             setSortDir(dir);
           }}
           onClear={() => {
-            setSearch('');
-            setCategory('all');
-            setSortBy('title');
-            setSortDir('asc');
+            setSearch("");
+            setCategory("all");
+            setSortBy("title");
+            setSortDir("asc");
           }}
         />
       </div>
 
       <div className="mt-6">
-        <BookList
-          books={filteredSorted}
-          onEdit={(b) => {
-            setEditing(b);
-            setOpenForm(true);
-          }}
-          onDelete={(id) => setBooks((prev) => prev.filter((b) => b.id !== id))}
-        />
+        {loading && (
+          <div className="flex justify-center py-6">
+            <CircularProgress />
+          </div>
+        )}
+        {!loading && (
+          <BookList
+            books={filteredSorted}
+            onEdit={(b) => {
+              setEditing(b);
+              setOpenForm(true);
+            }}
+            onDelete={(id) => handleDelete(id)}
+          />
+        )}
       </div>
 
       <BookForm
